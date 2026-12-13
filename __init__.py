@@ -3,7 +3,7 @@
 The original Extender sources run unchanged except where they called ComfyUI;
 those calls now use SpaghUI's native H3 engine and services (see ``native/``).
 """
-__version__ = "1.0.0"
+__version__ = "1.0.3"
 
 from .native.nodes import declare
 from .native.services import ROUTES
