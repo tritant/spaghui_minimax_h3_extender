@@ -80,7 +80,7 @@ def scan(images, detector, confidence, minimum, maximum, fps, detect_cuts, inter
                 cuts.extend(int(v.get_frames()) if hasattr(v, 'get_frames') else int(v) for v in found)
             batch.append(bgr)
         results = detector.predict(batch, conf=float(confidence), verbose=False,
-                                   imgsz=1280, device=str(device), half=False, stream=False)
+                                   imgsz=1280, device=str(device), stream=False)
         if len(results) != len(batch):
             raise RuntimeError('FaceRefine: detector returned an unexpected number of frames.')
         for result in results:
