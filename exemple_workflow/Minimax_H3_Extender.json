@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "22aacdcf-58c5-4738-bc7a-d9c39212663d",
+      "type": "load_diffusion_model",
+      "x": 74,
+      "y": -964,
+      "params": {
+        "path": "D:\\ComfyUI_windows_portable\\ComfyUI\\models\\diffusion_models/Minimax_H3_CreArt_int8_6steps.safetensors",
+        "vram_budget": 8,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {},
+      "width": 422,
+      "height": 319
+    },
+    {
+      "id": "ffb67b32-b653-4875-99cc-7fb24b31de86",
+      "type": "load_text_encoder",
+      "x": 74,
+      "y": -631,
+      "params": {
+        "path": "D:/ComfyUI_windows_portable/ComfyUI/models/text_encoders/qwen3vl_32b_minimax_h3_int4_convrot.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {},
+      "width": 415,
+      "height": 290
+    },
+    {
+      "id": "5e53694f-947f-4030-a0fc-f7541cb5da0e",
+      "type": "load_vae",
+      "x": 78,
+      "y": -315,
+      "params": {
+        "path": "D:/ComfyUI_windows_portable/ComfyUI/models/vae/minimax_h3_mt_video_vae_int8_convrot.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {},
+      "width": 409,
+      "height": 238
+    },
+    {
+      "id": "503eb7f5-8940-413b-93a2-972601fdaf52",
+      "type": "load_vae",
+      "x": 81,
+      "y": -32,
+      "params": {
+        "path": "D:/ComfyUI_windows_portable/ComfyUI/models/vae/minimax_h3_audio_vae_mt_fp32.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {},
+      "width": 406,
+      "height": 254
+    },
+    {
+      "id": "f358eca1-4fb4-423f-8f74-da3e02d04b98",
+      "type": "h3_extender",
+      "x": 613,
+      "y": -1094,
+      "params": {
+        "run_mode": "full_batch",
+        "width": 896,
+        "height": 1376,
+        "ref_image_size": "match",
+        "steps": 4,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "context_length": "22",
+        "audio_context_length": 0,
+        "clips_json": "{\"version\":2,\"generation_mode\":\"ref2va\",\"motion_context\":true,\"causal_lineage\":[\"clip_1\",\"clip_2_mxkjljo9\"],\"clips\":[{\"id\":\"clip_1\",\"name\":\"\",\"prompt\":\"the woman from <picture 1> walking in the street\",\"seed\":6224813881574357,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_2_mxkjljo9\",\"name\":\"\",\"prompt\":\"the woman from <picture 1> remove her cloths and show his breast and turn around\",\"seed\":233557218111874,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_3_mxkl63pl\",\"name\":\"\",\"prompt\":\"The man from <pictue 2> enters the scene, approaches the woman, and touches her breasts.\",\"seed\":4101179212110260,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_4_mxkld5pd\",\"name\":\"\",\"prompt\":\"The man from <pictue 2> kisses her nipples. The woman moans with pleasure.\",\"seed\":8466919121058267,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_5_mxkm4fsp\",\"name\":\"\",\"prompt\":\"The man from <pictue 2> continues kissing her nipples and slides his hand down her stomach to her pussy, The man from <pictue 2> with same cloths, inserts the fingers from the left hand into her pussy to masturbate her. the right hand grab her breast. The woman moans with pleasure.\",\"seed\":5305595869661844,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_6_mxkqwqz5\",\"name\":\"\",\"prompt\":\"The man from <pictue 2> continues masturbate the women from <picture 1>,She gets down on her knees and pulls down the man’s shorts.\",\"seed\":3698424507236609,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_7_mxkr8l1u\",\"name\":\"\",\"prompt\":\"the woman from <picture 1> lowers the man's trousers, revealing his erect penis.\",\"seed\":7884794654606763,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_8_mxkrkh7t\",\"name\":\"\",\"prompt\":\"The man from <pictue 2> inserts his penis into her vagina, grabs the woman by the buttocks, and then moves back and forth to fuck her. The woman is in ecstasy; she cries out with pleasure and is about to reach climax.\",\"seed\":6298474633298985,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_9_mxksayg8\",\"name\":\"\",\"prompt\":\"The man from <pictue 2> continues to fuck her very hard; the woman cries out with pleasure, she climaxes intensely, her body stiffening and trembling with pleasure.\",\"seed\":2156139246174700,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"}],\"mode_clips\":{\"ref2va\":[{\"id\":\"clip_1\",\"name\":\"\",\"prompt\":\"the woman from <picture 1> walking in the street\",\"seed\":6224813881574357,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_2_mxkjljo9\",\"name\":\"\",\"prompt\":\"the woman from <picture 1> remove her cloths and show his breast and turn around\",\"seed\":233557218111874,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_3_mxkl63pl\",\"name\":\"\",\"prompt\":\"The man from <pictue 2> enters the scene, approaches the woman, and touches her breasts.\",\"seed\":4101179212110260,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_4_mxkld5pd\",\"name\":\"\",\"prompt\":\"The man from <pictue 2> kisses her nipples. The woman moans with pleasure.\",\"seed\":8466919121058267,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_5_mxkm4fsp\",\"name\":\"\",\"prompt\":\"The man from <pictue 2> continues kissing her nipples and slides his hand down her stomach to her pussy, The man from <pictue 2> with same cloths, inserts the fingers from the left hand into her pussy to masturbate her. the right hand grab her breast. The woman moans with pleasure.\",\"seed\":5305595869661844,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_6_mxkqwqz5\",\"name\":\"\",\"prompt\":\"The man from <pictue 2> continues masturbate the women from <picture 1>,She gets down on her knees and pulls down the man’s shorts.\",\"seed\":3698424507236609,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_7_mxkr8l1u\",\"name\":\"\",\"prompt\":\"the woman from <picture 1> lowers the man's trousers, revealing his erect penis.\",\"seed\":7884794654606763,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_8_mxkrkh7t\",\"name\":\"\",\"prompt\":\"The man from <pictue 2> inserts his penis into her vagina, grabs the woman by the buttocks, and then moves back and forth to fuck her. The woman is in ecstasy; she cries out with pleasure and is about to reach climax.\",\"seed\":6298474633298985,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"},{\"id\":\"clip_9_mxksayg8\",\"name\":\"\",\"prompt\":\"The man from <pictue 2> continues to fuck her very hard; the woman cries out with pleasure, she climaxes intensely, her body stiffening and trembling with pleasure.\",\"seed\":2156139246174700,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"}],\"fl2va\":[{\"id\":\"clip_1_mxkspj3t\",\"name\":\"\",\"prompt\":\"\",\"seed\":2288994908135401,\"seed_mode\":\"randomize\",\"duration\":10,\"validated\":false,\"color_adjustment\":{\"saturation\":100,\"contrast\":100,\"brightness\":100},\"loras\":[],\"local_refs\":{\"version\":1,\"images\":[],\"videos\":[],\"audios\":[]},\"first_frame\":null,\"last_frame\":null,\"guides\":[],\"first_source\":\"manual\"}]},\"manual_resolution\":{\"width\":896,\"height\":576},\"project_load_token\":\"mxkspj3t_2wb7wtrehh\",\"resume_nonce\":\"1797142255096_wx1ul324\"}",
+        "resolution_mode": "auto_from_ref",
+        "megapixels": 1.2,
+        "refs_json": "{\"version\":2,\"refs\":[{\"id\":\"e6e160aefd1cb53b5ac73174779788a5cf585b4fb3fcf181614291998eb6445b\",\"source_id\":\"e6e160aefd1cb53b5ac73174779788a5cf585b4fb3fcf181614291998eb6445b\",\"original_name\":\"2026-07-26-042833-257_443060221197683_a5100c.png\",\"width\":1344,\"height\":2048,\"size_bytes\":4732698,\"saturation\":100.0,\"contrast\":100.0,\"brightness\":100.0},{\"id\":\"5911666fdad65e02c7fb7958aaec6251adaca4a8784f45e225bad3f78833e22c\",\"source_id\":\"5911666fdad65e02c7fb7958aaec6251adaca4a8784f45e225bad3f78833e22c\",\"original_name\":\"ComfyUI_temp_cnvpa_00001_.png\",\"width\":1344,\"height\":2048,\"size_bytes\":3081750,\"saturation\":100.0,\"contrast\":100.0,\"brightness\":100.0},null,null,null,null,null,null,null]}",
+        "generation_mode": "ref2va",
+        "motion_context": true,
+        "refine_enabled": false,
+        "refine_scale": 1.7,
+        "refine_steps": 4,
+        "refine_denoise": 0.3,
+        "__comfy_state": "{\"v\":1,\"properties\":{\"h3_manual_width\":896,\"h3_manual_height\":576,\"h3_refine_settings_open\":true,\"h3_project_name\":\"MiniMax_H3_Project\"},\"extra\":{},\"widgets_values\":[{\"__bridge_field\":\"run_mode\"},{\"__bridge_field\":\"width\"},{\"__bridge_field\":\"height\"},{\"__bridge_field\":\"ref_image_size\"},{\"__bridge_field\":\"steps\"},{\"__bridge_field\":\"sampler_name\"},{\"__bridge_field\":\"scheduler\"},{\"__bridge_field\":\"denoise\"},{\"__bridge_field\":\"context_length\"},{\"__bridge_field\":\"audio_context_length\"},{\"__bridge_field\":\"clips_json\"},{\"__bridge_field\":\"resolution_mode\"},{\"__bridge_field\":\"megapixels\"},{\"__bridge_field\":\"refs_json\"},{\"__bridge_field\":\"generation_mode\"},{\"__bridge_field\":\"motion_context\"},{\"__bridge_field\":\"refine_enabled\"},{\"__bridge_field\":\"refine_scale\"},{\"__bridge_field\":\"refine_steps\"},{\"__bridge_field\":\"refine_denoise\"}]}"
+      },
+      "inputs": {
+        "model": "22aacdcf-58c5-4738-bc7a-d9c39212663d",
+        "clip": "ffb67b32-b653-4875-99cc-7fb24b31de86",
+        "vae": "5e53694f-947f-4030-a0fc-f7541cb5da0e",
+        "audio_vae": "503eb7f5-8940-413b-93a2-972601fdaf52"
+      },
+      "width": 1200,
+      "height": 1200
+    },
+    {
+      "id": "6a86b112-e969-4d31-aaec-61601652c8ac",
+      "type": "h3_extender_final_decode",
+      "x": 1903,
+      "y": -1057,
+      "params": {
+        "fps": 24,
+        "filename_prefix": "MiniMax_H3_cached",
+        "output_directory": "",
+        "codec": "H.264",
+        "crf": 17,
+        "preset": "fast",
+        "audio_bitrate": "192k",
+        "autoplay": true,
+        "auto_save_project": false,
+        "save_individual_clips": false,
+        "face_refine_enabled": false,
+        "face_refine_settings": "{\"max_faces\":10,\"min_face_height\":12,\"max_face_height\":180,\"confidence\":0.2,\"crop_factor\":2.2,\"window_seconds\":4.0,\"detect_cuts\":true,\"denoise\":0.25,\"steps\":2,\"sampler_name\":\"euler\",\"scheduler\":\"simple\",\"seed\":42,\"blend\":1.0,\"colour_match\":1.0,\"debug_face_boxes\":false}",
+        "__comfy_state": "{\"v\":1,\"properties\":{\"h3_face_refine_open\":false,\"h3_global_settings_open\":false},\"extra\":{},\"widgets_values\":[{\"__bridge_field\":\"fps\"},{\"__bridge_field\":\"filename_prefix\"},{\"__bridge_field\":\"output_directory\"},{\"__bridge_field\":\"codec\"},{\"__bridge_field\":\"crf\"},{\"__bridge_field\":\"preset\"},{\"__bridge_field\":\"audio_bitrate\"},{\"__bridge_field\":\"autoplay\"},{\"__bridge_field\":\"auto_save_project\"},{\"__bridge_field\":\"save_individual_clips\"},{\"__bridge_field\":\"face_refine_enabled\"},{\"__bridge_field\":\"face_refine_settings\"}]}"
+      },
+      "inputs": {
+        "cache": {
+          "node": "f358eca1-4fb4-423f-8f74-da3e02d04b98",
+          "port": "cache"
+        },
+        "vae": "5e53694f-947f-4030-a0fc-f7541cb5da0e",
+        "audio_vae": "503eb7f5-8940-413b-93a2-972601fdaf52"
+      },
+      "width": 944,
+      "height": 1200
+    }
+  ],
+  "groups": [],
+  "cacheId": "c1c9f8548d0b4c8b95cf4f489d971cb1"
+}
