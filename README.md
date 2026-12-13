@@ -28,7 +28,7 @@ Final videos are saved to `data/outputs/MiniMax_H3_Extender` unless you set an o
 ## Requirements
 
 - SpaghUI 0.1.5 or newer
-- Face Refine uses `ultralytics` and `scenedetect` (installed by the Manager from `requirements.txt`)
+- Face Refine uses `ultralytics` and `scenedetect` (installed by the Manager from `requirements.txt`). The pack asks for `ultralytics-opencv-headless` and `scenedetect` 0.6, which use the `opencv-python-headless` that SpaghUI ships; `ultralytics` and `scenedetect` 0.7 would install `opencv-python` over it
 
 ## Not included
 

@@ -1,3 +1,5 @@
 imageio-ffmpeg
 huggingface-hub
+ultralytics-opencv-headless
 scipy
+scenedetect>=0.6.4,<0.7
