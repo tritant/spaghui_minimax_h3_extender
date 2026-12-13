@@ -1,5 +1,3 @@
 imageio-ffmpeg
 huggingface-hub
-ultralytics
 scipy
-scenedetect>=0.6.4
