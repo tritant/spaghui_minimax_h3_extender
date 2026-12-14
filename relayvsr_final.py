@@ -39,7 +39,7 @@ class RelayEncodeError(RuntimeError):
 
 def free_vram_for_relay():
     """Free H3/VideoVAE GPU allocations BEFORE loading the RelayVSR network."""
-    import comfy.model_management as mm
+    from .native import services as mm
 
     # Comfy's model manager owns dynamically loaded model weights; never move
     # models manually out from underneath it or destroy live project caches.
@@ -56,7 +56,7 @@ def free_vram_for_relay():
 
 
 def _find_or_download(kind):
-    import folder_paths
+    from .native.services import folder_paths
 
     name = _FILES[kind]
     registered_roots = [Path(root) for root in folder_paths.get_folder_paths(kind)]
@@ -543,12 +543,7 @@ def _metadata_signature(source, models, detail=0.5, *, h3_state=None, ffmpeg=Non
 def _make_relay_video(source, cached, models, ffmpeg, detail=0.5, fps_override=None,
                       audio_bitrate="192k"):
     """Native Relay 1-step sampling once; Flash decode is disk/RAM bounded."""
-    import torch
-    import nodes
-    import comfy.sd
-    import comfy.model_management as mm
-    import comfy.ldm.wan.model_vsr as vsr
-    import comfy.utils
+    from diffusion.relayvsr import keyframes as relay_keyframes
 
     width, height, estimated_count, probed_fps = _ffprobe_media(ffmpeg, source)
     fps = float(fps_override) if fps_override is not None else probed_fps
@@ -557,7 +552,7 @@ def _make_relay_video(source, cached, models, ffmpeg, detail=0.5, fps_override=N
         if estimated_count and frames != estimated_count:
             _LOG.info("RelayVSR source has %d actual frames (container reported %d)", frames, estimated_count)
         _LOG.info("RelayVSR x2: %s, %d frames, %dx%d @ %.3f fps", source, frames, width, height, fps)
-        keyframes = list(vsr.relay_keyframes(frames))
+        keyframes = list(relay_keyframes(frames))
         if not keyframes or keyframes[0] != 0 or keyframes[-1] != frames - 1:
             raise RuntimeError("RelayVSR keyframe indexing does not cover the full source.")
         if frames == 1:
@@ -568,42 +563,58 @@ def _make_relay_video(source, cached, models, ffmpeg, detail=0.5, fps_override=N
                                  audio_bitrate=audio_bitrate)
             return
 
-        model = comfy.sd.load_diffusion_model(str(models["diffusion_models"]))
-        vae_sd, vae_metadata = comfy.utils.load_torch_file(str(models["vae"]), return_metadata=True)
-        vae = comfy.sd.VAE(sd=vae_sd, metadata=vae_metadata)
-        vae.throw_exception_if_invalid()
-        del vae_sd
-        backbone = model.model.diffusion_model
-        key_pixels = torch.from_numpy(np.array(pixels[keyframes], copy=True)).float().div_(255.0)
-        positive = [[backbone.positive_conditioning.unsqueeze(0).clone(), {"lq_images": key_pixels}]]
-        shape = vsr.relay_latent_size(height, width, backbone.latent_stride)
-        latent = {"samples": torch.zeros(
-            (1, model.model.latent_format.latent_channels, len(keyframes), *shape),
-            device=mm.intermediate_device(),
-        )}
-        sampled = nodes.KSampler().sample(
-            model=model, seed=0, steps=1, cfg=1.0, sampler_name="euler", scheduler="simple",
-            positive=positive, negative=positive, latent_image=latent, denoise=1.0,
-        )[0]
-        del positive, latent, model, backbone, key_pixels
-        mm.unload_all_models()
-        mm.soft_empty_cache()
-        sampled_latents = sampled["samples"]
-        del sampled
-        # If NVENC fails, retry encoding without rerunning Relay sampling.
+        # SpaghUI's RelayVSR: Conditioning + KSampler (Euler, Simple, 1 step, CFG 1), then the
+        # Flash decode streamed frame by frame into the original encoder.
+        from diffusion import qwen_runtime
+        from diffusion.values import QwenCheckpoint
+        from diffusion.relayvsr import condition, inspect_checkpoint
+        from diffusion.relayvsr.runtime import decode_frames
+        from diffusion.minimax_h3.reference_input import VideoReferenceFile
+        from .native import services
+        check = services.checkpoint()
+        runtime = qwen_runtime()
+        model = QwenCheckpoint.from_path("diffusion_model", str(models["diffusion_models"]), 0, 0)
+        vae = QwenCheckpoint.from_path("vae", str(models["vae"]), 0, 0)
+        vae_spec, scale, _ = inspect_checkpoint(vae, "vae")
+        positive, latent = condition(model, VideoReferenceFile(Path(source), False), checkpoint=check)
         try:
-            _encode_relay_chunks(ffmpeg, source, cached, width, height, fps,
-                                 vae, sampled_latents, pixels, keyframes, detail,
-                                 audio_bitrate=audio_bitrate)
-        except RelayEncodeError as exc:
-            if max(width * 2, height * 2) > 4096:
-                raise  # already using CPU for large canvases
-            _LOG.warning("RelayVSR NVENC/encode attempt failed; retrying CPU without sampling again: %s", exc)
-            Path(cached).unlink(missing_ok=True)
-            _encode_relay_chunks(ffmpeg, source, cached, width, height, fps,
-                                 vae, sampled_latents, pixels, keyframes, detail, force_cpu=True,
-                                 audio_bitrate=audio_bitrate)
-        del sampled_latents, vae
+            if latent.scale != 2 or scale != 2:
+                raise RuntimeError("RelayVSR x2 needs the x2 model and the x2 Flash VAE.")
+            if latent.source.count != frames:
+                raise RuntimeError(f"RelayVSR read {latent.source.count} frames; expected {frames}.")
+            sampled = runtime.sample(model, positive, None, latent, 0, 1, check, steps=1,
+                                     sampler_name="euler", scheduler="simple", denoise=1)
+            del positive
+
+            def encode(force_cpu=False):
+                written = 0
+                with _relay_ffmpeg_encoder(ffmpeg, source, cached, width * 2, height * 2, fps,
+                                           force_cpu=force_cpu, audio_bitrate=audio_bitrate) as proc:
+                    def write(rgb):
+                        nonlocal written
+                        if tuple(rgb.shape[:2]) != (height * 2, width * 2):
+                            raise RuntimeError(f"RelayVSR returned {tuple(rgb.shape[:2])}; expected {(height * 2, width * 2)}")
+                        try:
+                            proc.stdin.write(rgb.tobytes())
+                        except (BrokenPipeError, OSError) as exc:
+                            raise RelayEncodeError("RelayVSR ffmpeg closed its input before encoding finished") from exc
+                        written += 1
+                    decode_frames(runtime, vae_spec, sampled, float(detail), check, write)
+                if written != frames:
+                    raise RuntimeError(f"RelayVSR encoded {written} frames; expected {frames}")
+
+            # If NVENC fails, retry encoding without rerunning Relay sampling.
+            try:
+                encode()
+            except RelayEncodeError as exc:
+                if max(width * 2, height * 2) > 4096:
+                    raise  # already using CPU for large canvases
+                _LOG.warning("RelayVSR NVENC/encode attempt failed; retrying CPU without sampling again: %s", exc)
+                Path(cached).unlink(missing_ok=True)
+                encode(force_cpu=True)
+            del sampled
+        finally:
+            latent.source.close()
 
 
 def _write_relay_sidecar_atomic(path, metadata):

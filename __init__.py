@@ -3,7 +3,7 @@
 The original Extender sources run unchanged except where they called ComfyUI;
 those calls now use SpaghUI's native H3 engine and services (see ``native/``).
 """
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 from .native.nodes import declare
 from .native.services import ROUTES
@@ -15,8 +15,6 @@ from .node import MiniMaxH3TailFromLatent
 
 # SpaghUI loads video files itself, so the original fps sockets are filled from the video.
 _VIDEO_REFS = {f"ref_video_{i}": (f"ref_video_fps_{i}", f"ref_video_audio_{i}") for i in (1, 2, 3)}
-# RelayVSR is not part of this port.
-_NO_RELAY = {"relayvsr_x2": False, "relayvsr_detail": 50}
 
 NODES = {
     "h3_extender": declare(
@@ -31,8 +29,6 @@ NODES = {
     "h3_extender_final_decode": declare(
         "h3_extender_final_decode", MiniMaxH3MotionContextDiskFinalDecode, "MiniMax H3 Extender Final Decode / Preview", icon="▣",
         description="Decode, join and export the Extender cache to a video file, with optional Face Refine.",
-        hidden=tuple(_NO_RELAY),
-        prepare=lambda args: {**args, **_NO_RELAY},
         vae_kinds={"vae": "video", "audio_vae": "audio"},
         outputs_hidden=("editor_batch",),
         labels={"vae": "Video VAE", "audio_vae": "Audio VAE", "cache": "Cache"},

@@ -27,12 +27,12 @@ Final videos are saved to `data/outputs/MiniMax_H3_Extender` unless you set an o
 
 ## Requirements
 
-- SpaghUI with H3 timeline guides and samplers (`main` after 0.1.5)
+- SpaghUI 0.1.6 (H3 timeline guides and samplers, RelayVSR)
+- RelayVSR x2 in Final Decode downloads its model and Flash VAE from Comfy-Org/RelayVSR on first use, to `models/diffusion_models` and `models/vae`
 - Face Refine uses `ultralytics` and `scenedetect` (installed by the Manager from `requirements.txt`). The pack asks for `ultralytics-opencv-headless` and `scenedetect` 0.6, which use the `opencv-python-headless` that SpaghUI ships; `ultralytics` and `scenedetect` 0.7 would install `opencv-python` over it
 
 ## Not included
 
-- RelayVSR
 - Face Refine samplers other than Euler (all schedulers are available)
 
 ## License

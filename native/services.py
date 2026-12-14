@@ -88,9 +88,37 @@ def soft_empty_cache(*args, **kwargs):
 
 
 def unload_all_models():
-    """Release every model SpaghUI's runtime keeps resident."""
-    runtime().release()
+    """Release every model SpaghUI's runtime keeps resident (ComfyUI's unload_all_models)."""
+    from diffusion.minimax_h3.backend import clear_other_models
+    clear_other_models(runtime())
     soft_empty_cache()
+
+
+class _FolderPaths:
+    """``folder_paths`` lookups on SpaghUI's model folders (data/model_paths.json included)."""
+
+    @staticmethod
+    def get_folder_paths(kind):
+        from model_paths import roots
+        return [str(path) for path in roots(kind)]
+
+    @staticmethod
+    def get_filename_list(kind):
+        from model_paths import roots
+        names = []
+        for root in roots(kind):
+            if root.is_dir():
+                names += [path.relative_to(root).as_posix() for path in root.rglob('*.safetensors') if path.is_file()]
+        return names
+
+    @staticmethod
+    def get_full_path(kind, name):
+        from model_paths import resolve_model
+        path = resolve_model(kind, name)
+        return str(path) if path.is_file() else None
+
+
+folder_paths = _FolderPaths()
 
 
 # ------------------------------------------------------------------- values
