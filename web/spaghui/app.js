@@ -1613,9 +1613,12 @@ function createNode(graph, ctx, info) {
     });
     node.widgets.push(widget);
   }
+  // Declared sockets: a script that removes one (dynamic inputs) hides its SpaghUI port.
+  node.__bridge.sockets = new Set();
   for (const section of ["required", "optional"]) {
     for (const [name, spec] of Object.entries(info.input?.[section] ?? {})) {
       if (node.__bridge.fields.has(name)) continue;
+      node.__bridge.sockets.add(name);
       node.inputs.push({ name, type: Array.isArray(spec[0]) ? "COMBO" : spec[0], link: null, label: spec?.[1]?.display_name ?? name,
         shape: section === "optional" ? 7 : undefined });
     }
@@ -1768,6 +1771,11 @@ export function hiddenNames(node) {
   for (const [slot, members] of Object.entries(node.__bridge.dynamicSlots || {})) {
     if (!safe(() => node.__bridge.ctx?.isConnected(slot))) for (const member of members) hidden.add(member);
   }
+  // ComfyUI draws only the sockets in node.inputs: the original scripts add and remove
+  // them (one free reference slot, a soundtrack only next to its video). A connected
+  // port always stays visible (applyVisibility).
+  const present = new Set((node.inputs || []).map(input => input.name));
+  for (const name of node.__bridge.sockets || []) if (!present.has(name)) hidden.add(name);
   return hidden;
 }
 

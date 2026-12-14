@@ -3,7 +3,7 @@
 The original Extender sources run unchanged except where they called ComfyUI;
 those calls now use SpaghUI's native H3 engine and services (see ``native/``).
 """
-__version__ = "1.0.3"
+__version__ = "1.1.0"
 
 from .native.nodes import declare
 from .native.services import ROUTES
@@ -40,6 +40,9 @@ NODES = {
     "h3_prompt_pack_bridge": declare(
         "h3_prompt_pack_bridge", MiniMaxH3PromptPackBridge, "MiniMax H3 Prompt Pack Bridge", icon="T",
         dynamic_port_pattern=r"^(?<group>prompt)_(?<index>\d+)$",
+        # The original bridge is an ordered list; the Reference bridge and the Extender's
+        # reference slots keep their numbers (<Picture 3> stays Picture 3).
+        compact_dynamic_ports=True,
     ),
     "h3_reference_pack_bridge": declare(
         "h3_reference_pack_bridge", MiniMaxH3ReferencePackBridge, "MiniMax H3 Reference Pack Bridge", icon="▦",

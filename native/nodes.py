@@ -82,7 +82,7 @@ def _convert_output(kind, value):
 
 def declare(kind, cls, name, *, category='MiniMax H3', icon='▶', description='', hidden=(), labels=None,
             vae_kinds=None, dynamic_port_pattern=None, video_inputs=None, outputs_hidden=(), prepare=None,
-            volatile=True):
+            volatile=True, compact_dynamic_ports=False):
     """Build a SpaghUI Node running ``cls().FUNCTION`` on converted values.
 
     ``video_inputs`` maps an IMAGE socket that SpaghUI fills with a video to
@@ -122,6 +122,13 @@ def declare(kind, cls, name, *, category='MiniMax H3', icon='▶', description='
     # Browser-side node state (LiteGraph properties and widget extras) for the web adapter.
     fields[STATE_FIELD] = {'kind': 'text', 'label': 'Node state', 'default': '', 'optional': False,
                            'hidden': True, 'maximumLength': None}
+    # SpaghUI closes gaps only in a list of optional sockets: a required first socket of the
+    # list (prompt_1) is optional for SpaghUI, and the node still asks for it when it runs.
+    required_listed = set()
+    if compact_dynamic_ports and dynamic_port_pattern:
+        listed = re.compile(dynamic_port_pattern.replace('(?<', '(?P<'))
+        required_listed = {key for key, _ in ports if listed.match(key) and key not in optional_ports}
+        optional_ports |= required_listed
     comfy_class = cls.__name__
     KIND_TO_CLASS[kind] = comfy_class
     OBJECT_INFO[comfy_class] = _object_info(kind, cls, comfy_class, name, category, description, schema, hidden,
@@ -130,6 +137,9 @@ def declare(kind, cls, name, *, category='MiniMax H3', icon='▶', description='
     def process(params, *linked, node_context=None, checkpoint=None):
         args = {}
         inputs = dict(zip((key for key, _ in ports), linked, strict=True))
+        for key in sorted(required_listed):
+            if inputs.get(key) is None:
+                raise ValueError(f'{name}: connect {dict(ports)[key]}.')
         lazy = {key: inputs.pop(key) for key in list(inputs) if key in lazy_ports}
         for key, spec in fields.items():
             if key != STATE_FIELD:
@@ -197,7 +207,9 @@ def declare(kind, cls, name, *, category='MiniMax H3', icon='▶', description='
                 description=description, uses_checkpoint=True, uses_node_context=True, volatile=volatile,
                 dynamic_port_pattern=dynamic_port_pattern, terminal=False,
                 # ComfyUI runs OUTPUT_NODE classes on every queue; in SpaghUI that is a run target.
-                run_target=bool(getattr(cls, 'OUTPUT_NODE', False)))
+                run_target=bool(getattr(cls, 'OUTPUT_NODE', False)),
+                # An ordered list: unplugging a cable in the middle closes the gap (prompt_3 becomes prompt_2).
+                **({'compact_dynamic_ports': True} if compact_dynamic_ports else {}))
 
 
 def node_identity(node_context):

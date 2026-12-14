@@ -1,11 +1,14 @@
-"""The sampler calls Face Refine makes, on SpaghUI's native H3 engine (Euler / Simple, CFG 1)."""
+"""The sampler calls Face Refine makes, on SpaghUI's H3 sampler (masked Euler, CFG 1, all H3 schedules)."""
 import torch
 
 from .models import sample_masked
 from .services import AVSamples
 
+from diffusion.minimax_h3.sampling import SCHEDULERS
+
+# Face Refine samples with a denoise mask: SpaghUI's masked H3 sampler is Euler.
 SAMPLER_NAMES = ['euler']
-SCHEDULER_NAMES = ['simple']
+SCHEDULER_NAMES = list(SCHEDULERS)
 
 
 class KSampler:
@@ -20,10 +23,8 @@ def sampler_object(name):
 
 
 def calculate_sigmas(model_sampling, scheduler, steps):
-    from diffusion.minimax_h3.sampling import simple_sigmas
-    if scheduler != 'simple':
-        raise ValueError('SpaghUI\'s MiniMax H3 sampler supports the Simple schedule only.')
-    return torch.tensor(simple_sigmas(int(steps)), dtype=torch.float32)
+    from diffusion.minimax_h3.sampling import h3_sigmas
+    return torch.tensor(h3_sigmas(str(scheduler), int(steps)), dtype=torch.float32)
 
 
 def prepare_noise(samples, seed, batch_inds=None):

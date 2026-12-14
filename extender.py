@@ -2559,10 +2559,11 @@ def _sample_h3(
     denoise: float,
     sigmas=None,
 ):
-    # SpaghUI's native H3 sampler (Euler, simple schedule, CFG 1).
+    # SpaghUI's H3 sampler (CFG 1).
     if sigmas is None and int(steps) < 1:
         raise ValueError("MiniMax H3 Extender: steps must be >= 1.")
-    return _native_sample(model, conditioning, latent, int(seed), int(steps), float(denoise), sigmas)
+    return _native_sample(model, conditioning, latent, int(seed), int(steps), float(denoise), sigmas,
+                          sampler=str(sampler_name), scheduler=str(scheduler))
 
 
 
@@ -5133,9 +5134,10 @@ def _auto_save_full_batch_project(cache, output_path, final_id, settings, clip_c
 class MiniMaxH3Extender:
     @classmethod
     def INPUT_TYPES(cls):
-        # SpaghUI's native H3 sampler.
-        sampler_names = ["euler"]
-        scheduler_names = ["simple"]
+        # SpaghUI's H3 samplers and schedulers.
+        from diffusion.minimax_h3.sampling import SAMPLERS, SCHEDULERS
+        sampler_names = list(SAMPLERS)
+        scheduler_names = list(SCHEDULERS)
         default_sampler = "euler" if "euler" in sampler_names else sampler_names[0]
         default_scheduler = "simple" if "simple" in scheduler_names else scheduler_names[0]
 

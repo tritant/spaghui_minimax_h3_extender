@@ -14,7 +14,6 @@ from dataclasses import dataclass, replace
 
 import torch
 
-from . import engine
 from .services import checkpoint, runtime
 
 MIB = 2 ** 20
@@ -273,15 +272,17 @@ def _geometry(video):
     return AVGeometry(w * 16, h * 16, 5 + 17 * ((t - 2) // 5))
 
 
-def _guides(options, seed):
+def _guides(options, seed, geometry):
+    """The Extender's guides as SpaghUI H3 keyframes and media references."""
+    from diffusion.minimax_h3.guides import prepare_keyframes
     from diffusion.minimax_h3.media_references import prepare_clean_media
-    keyframes = []
+    video_guides, audio_guides = [], []
     for kf in options.get('minimax_keyframes') or ():
         frame = float(kf.get('resolved_frame_index', 0))
         if kf.get('latent') is not None:
-            keyframes.append(engine.VideoKeyframe(frame, kf['latent']))
+            video_guides.append((frame, kf['latent']))
         if kf.get('audio_latent') is not None:
-            keyframes.append(engine.AudioKeyframe(frame, kf['audio_latent']))
+            audio_guides.append((frame, kf['audio_latent']))
     items = []
     for block in options.get('minimax_refs') or ():
         kind = block.get('kind')
@@ -297,16 +298,17 @@ def _guides(options, seed):
         else:
             raise ValueError(f'Unknown H3 reference kind {kind!r}.')
     references = prepare_clean_media(tuple(items), seed) if items else ()
-    return engine.prepare_keyframes(keyframes, seed), references
+    return prepare_keyframes(geometry, video_guides, audio_guides, seed), references
 
 
-def sample(model, conditioning, latent, seed, steps, denoise=1.0, sigmas=None, callback=None):
-    """Sample an H3 LATENT dict with the Extender's conditioning (CFG 1).
+def sample(model, conditioning, latent, seed, steps, denoise=1.0, sigmas=None, callback=None,
+           sampler='euler', scheduler='simple'):
+    """Sample an H3 LATENT dict with the Extender's conditioning (CFG 1), on SpaghUI's H3 sampler.
 
     Returns a new LATENT dict with AVSamples on CPU.
     """
     from diffusion.minimax_h3.values import AVLatent
-    from diffusion.minimax_h3.sampling import sample_euler, validate_sigmas
+    from diffusion.minimax_h3.sampling import sample_av, validate_sigmas, h3_sigmas
     from studio_log import log
     from .services import AVSamples
     model = as_model(model)
@@ -317,7 +319,7 @@ def sample(model, conditioning, latent, seed, steps, denoise=1.0, sigmas=None, c
     if sigmas is not None:
         schedule = validate_sigmas([float(s) for s in (sigmas.tolist() if torch.is_tensor(sigmas) else sigmas)])
     else:
-        schedule = engine.schedule(steps, denoise)
+        schedule = h3_sigmas(str(scheduler), max(1, int(steps)), float(denoise))
     if schedule[0] >= 1:
         init = AVLatent(geometry)
     else:
@@ -326,8 +328,9 @@ def sample(model, conditioning, latent, seed, steps, denoise=1.0, sigmas=None, c
     if embeddings.ndim != 3 or embeddings.shape[0] != 1 or embeddings.shape[2] != 5120:
         raise ValueError('H3 needs conditioning from its Qwen3-VL 32B text encoder.')
     tags = options.get('minimax_text_tags')
-    keyframes, references = _guides(options, int(seed))
-    total = len(schedule) - 1
+    keyframes, references = _guides(options, int(seed), geometry)
+    calls = 2 if sampler == 'heun' else 1
+    total = (len(schedule) - 1) * calls
     with _dit(model) as (dit, device, check):
         text = dit.refine_text(embeddings[0].to(device))
         tags = tags.to(device) if tags is not None else None
@@ -337,15 +340,15 @@ def sample(model, conditioning, latent, seed, steps, denoise=1.0, sigmas=None, c
             nonlocal index
             check()
             index += 1
-            log.info('MiniMax H3 Extender · Step %d/%d · sigma %.4f', index, total, sv)
-            result = engine.forward(dit, v, a, text, sv, sa, keyframes=keyframes, references=references,
-                                    text_tags=tags, check=check)
+            log.info('MiniMax H3 Extender · %s step %d/%d · sigma %.4f', sampler, index, total, sv)
+            result = dit(v, a, text, sv, sa, refined=True, keyframes=keyframes, media_references=references,
+                         text_tags=tags, check=check)
             if not all(torch.isfinite(z).all() for z in result):
                 raise ValueError('Nonfinite H3 velocity.')
             if callback is not None:
                 callback(index - 1, None, None, total)
             return result
-        result = sample_euler(init, schedule, step, seed=int(seed), device=device, checkpoint=check)
+        result = sample_av(init, schedule, step, sampler=str(sampler), seed=int(seed), device=device, checkpoint=check)
     if not all(torch.isfinite(z).all() for z in (result.video, result.audio)):
         raise ValueError('Nonfinite H3 sampled latent.')
     out = {key: value for key, value in latent.items() if key not in ('samples', 'noise_mask')}
@@ -386,50 +389,53 @@ def _dit(model):
 
 
 def sample_masked(model, conditioning, latent, noise, sigmas, video_mask, seed, callback=None):
-    """Masked (inpaint) H3 sampling for Face Refine, CFG 1, Euler.
+    """Masked (inpaint) H3 sampling for Face Refine, CFG 1, Euler, on SpaghUI's masked sampler.
 
     Same contract as a ComfyUI KSampler with a denoise mask and the Face Refine
     model patches: the sampler blends by the video mask (the model is not told
     about it), held regions are re-noised to the current sigma, the audio is held
-    clean, and the model is called with the blended input.
+    clean, and the model is called with the blended input. SpaghUI draws the
+    video noise from ``seed`` exactly as the Extender's noise object does.
     """
-    from diffusion.minimax_h3.sampling import validate_sigmas, audio_sigma
+    from diffusion.minimax_h3.values import AVLatent
+    from diffusion.minimax_h3.sampling import validate_sigmas, sample_euler_masked
     from studio_log import log
     from .services import AVSamples
     model = as_model(model)
     clean_v, clean_a = (t[:1].float().cpu() for t in latent['samples'].unbind())
-    noise_v, noise_a = (t[:1].float().cpu() for t in noise.unbind())
     schedule = validate_sigmas([float(s) for s in (sigmas.tolist() if torch.is_tensor(sigmas) else sigmas)])
     embeddings, options = conditioning[0][0], conditioning[0][1]
     tags = options.get('minimax_text_tags')
-    keyframes, references = _guides(options, int(seed))
+    geometry = _geometry(clean_v)
+    keyframes, references = _guides(options, int(seed), geometry)
     if video_mask is None:
-        mask = torch.ones_like(clean_v)
+        mask = torch.ones((1, 1, *clean_v.shape[2:]))
     else:
-        mask = video_mask[:1].float().cpu()
-        mask = mask.expand_as(clean_v) if mask.shape != clean_v.shape else mask
+        # The Extender's mask repeats one plane over the 24 latent channels.
+        mask = video_mask[:1, :1].float().cpu().clamp(0, 1)
+        mask = mask.expand(1, 1, *clean_v.shape[2:]).contiguous()
     total = len(schedule) - 1
     with _dit(model) as (dit, device, check):
         text = dit.refine_text(embeddings[0].to(device))
         tags = tags.to(device) if tags is not None else None
-        clean_v, noise_v, mask = clean_v.to(device), noise_v.to(device), mask.to(device)
-        audio = clean_a.to(device)
-        x = schedule[0] * noise_v + (1 - schedule[0]) * clean_v
-        with torch.inference_mode():
-            for index, (now, later) in enumerate(zip(schedule, schedule[1:])):
-                check()
-                log.info('MiniMax H3 Face Refine · Step %d/%d · sigma %.4f', index + 1, total, now)
-                held = now * noise_v + (1 - now) * clean_v
-                blended = x * mask + held * (1 - mask)
-                dv, _ = engine.forward(dit, blended, audio, text, now, audio_sigma(now), keyframes=keyframes,
-                                       references=references, text_tags=tags, audio_held=True, check=check)
-                denoised = blended - now * dv.float()
-                denoised = denoised * mask + clean_v * (1 - mask)
-                x = x + (later - now) * (x - denoised) / now
-                if not torch.isfinite(x).all():
-                    raise ValueError('Nonfinite H3 Face Refine latent.')
-                if callback is not None:
-                    callback(index, None, None, total)
+        index = 0
+
+        def step(blended, held_audio, sv, sa, _):
+            nonlocal index
+            check()
+            index += 1
+            log.info('MiniMax H3 Face Refine · Step %d/%d · sigma %.4f', index, total, sv)
+            result = dit(blended, held_audio, text, sv, sa, refined=True, keyframes=keyframes,
+                         media_references=references, text_tags=tags, audio_held=True, check=check)
+            if not torch.isfinite(result[0]).all():
+                raise ValueError('Nonfinite H3 Face Refine velocity.')
+            if callback is not None:
+                callback(index - 1, None, None, total)
+            return result
+        result = sample_euler_masked(AVLatent(geometry, clean_v, clean_a, mask), schedule, step,
+                                     seed=int(seed), device=device, checkpoint=check)
+    if not torch.isfinite(result.video).all():
+        raise ValueError('Nonfinite H3 Face Refine latent.')
     out = {key: value for key, value in latent.items() if key not in ('samples', 'noise_mask')}
-    out['samples'] = AVSamples((x.cpu(), clean_a))
+    out['samples'] = AVSamples((result.video, clean_a))
     return out
