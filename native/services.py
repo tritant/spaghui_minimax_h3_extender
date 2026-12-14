@@ -559,7 +559,42 @@ async def _view(request):
     target = (root / request.query.get('subfolder', '') / request.query.get('filename', '')).resolve()
     if not target.is_relative_to(root) or not target.is_file():
         return web.json_response({'error': 'File not found.'}, status=404)
-    return web.FileResponse(target)
+    return _ranged_file(target, request.headers.get('Range'))
+
+
+# Largest part of a file sent for an open range ("bytes=N-"): the browser asks for the next
+# part as it plays, so a long video is never read into memory at once.
+RANGE_CHUNK = 8 * 1024 * 1024
+
+
+def _ranged_file(path, header):
+    """A file response with byte ranges (206), as ComfyUI's aiohttp FileResponse.
+
+    Without them the browser cannot seek in a video: jumping to a time, or keeping the
+    position when the preview switches source, restarts it from the beginning.
+    """
+    import mimetypes
+    import re
+    from node_extensions import web
+    content_type = mimetypes.guess_type(str(path))[0] or 'application/octet-stream'
+    total = path.stat().st_size
+    if not header:
+        return web.Response(body=path.read_bytes(), content_type=content_type, headers={'Accept-Ranges': 'bytes'})
+    match = re.fullmatch(r'bytes=(\d{0,16})-(\d{0,16})', header.strip())
+    if not match or not (match[1] or match[2]):
+        return web.Response(body=b'', status=416, content_type=content_type, headers={'Content-Range': f'bytes */{total}'})
+    if match[1]:
+        start = int(match[1])
+        end = min(total - 1, int(match[2])) if match[2] else min(total - 1, start + RANGE_CHUNK - 1)
+    else:
+        start, end = max(0, total - int(match[2])), total - 1
+    if not 0 <= start <= end < total:
+        return web.Response(body=b'', status=416, content_type=content_type, headers={'Content-Range': f'bytes */{total}'})
+    with path.open('rb') as handle:
+        handle.seek(start)
+        body = handle.read(end - start + 1)
+    return web.Response(body=body, status=206, content_type=content_type,
+                        headers={'Accept-Ranges': 'bytes', 'Content-Range': f'bytes {start}-{end}/{total}'})
 
 
 class _Server:
