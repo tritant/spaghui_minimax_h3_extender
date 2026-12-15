@@ -310,7 +310,7 @@ def sample(model, conditioning, latent, seed, steps, denoise=1.0, sigmas=None, c
     from diffusion.minimax_h3.values import AVLatent
     from diffusion.minimax_h3.sampling import sample_av, validate_sigmas, h3_sigmas
     from studio_log import log
-    from .services import AVSamples
+    from .services import AVSamples, report_progress
     model = as_model(model)
     video, audio = latent['samples'].unbind()
     video = video[:1].float().cpu()
@@ -345,6 +345,8 @@ def sample(model, conditioning, latent, seed, steps, denoise=1.0, sigmas=None, c
                          text_tags=tags, check=check)
             if not all(torch.isfinite(z).all() for z in result):
                 raise ValueError('Nonfinite H3 velocity.')
+            # The node's progress, step by step, as ComfyUI's sampler callback did.
+            report_progress(index / total)
             if callback is not None:
                 callback(index - 1, None, None, total)
             return result
@@ -400,7 +402,7 @@ def sample_masked(model, conditioning, latent, noise, sigmas, video_mask, seed, 
     from diffusion.minimax_h3.values import AVLatent
     from diffusion.minimax_h3.sampling import validate_sigmas, sample_euler_masked
     from studio_log import log
-    from .services import AVSamples
+    from .services import AVSamples, report_progress
     model = as_model(model)
     clean_v, clean_a = (t[:1].float().cpu() for t in latent['samples'].unbind())
     schedule = validate_sigmas([float(s) for s in (sigmas.tolist() if torch.is_tensor(sigmas) else sigmas)])
@@ -429,6 +431,7 @@ def sample_masked(model, conditioning, latent, noise, sigmas, video_mask, seed, 
                          media_references=references, text_tags=tags, audio_held=True, check=check)
             if not torch.isfinite(result[0]).all():
                 raise ValueError('Nonfinite H3 Face Refine velocity.')
+            report_progress(index / total)
             if callback is not None:
                 callback(index - 1, None, None, total)
             return result

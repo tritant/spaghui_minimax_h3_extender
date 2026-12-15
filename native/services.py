@@ -30,6 +30,27 @@ def node_run(checkpoint):
         _CHECK.reset(token)
 
 
+def forward_extender_logs():
+    """Pass the Extender's INFO log lines on to SpaghUI's log (Studio Console and terminal).
+
+    Each record is handed over when it is written, so SpaghUI's outputs added
+    after this pack loaded (the terminal) receive it too.
+    """
+    import logging
+    from studio_log import log as studio
+
+    class Forward(logging.Handler):
+        def emit(self, record):
+            studio.handle(record)
+
+    for name in ('minimax_h3_tail_from_latent', __package__.rsplit('.', 1)[0]):
+        logger = logging.getLogger(name)
+        logger.setLevel(logging.INFO)
+        logger.propagate = False
+        if not any(isinstance(h, Forward) or type(h).__name__ == 'Forward' for h in logger.handlers):
+            logger.addHandler(Forward())
+
+
 def checkpoint():
     """Return the active SpaghUI checkpoint callable (no-op outside a run)."""
     return _CHECK.get() or (lambda *args: None)

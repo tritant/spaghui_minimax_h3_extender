@@ -3,9 +3,13 @@
 The original Extender sources run unchanged except where they called ComfyUI;
 those calls now use SpaghUI's native H3 engine and services (see ``native/``).
 """
-__version__ = "1.2.1"
+__version__ = "1.2.4"
 
 from .native.nodes import declare
+from .native.services import forward_extender_logs
+
+# The original Extender logs with Python logging, which ComfyUI prints; show it in SpaghUI's console too.
+forward_extender_logs()
 from .native.services import ROUTES
 from .extender import MiniMaxH3Extender
 from .motion_context_disk import MiniMaxH3MotionContextDiskFinalDecode
