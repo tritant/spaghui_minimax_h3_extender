@@ -1437,17 +1437,18 @@ def _correct_isolated_bright_first_frame(previous_raw, current_raw):
         contrast_gain = max(0.90, min(1.0, target_std / max(first_std, 1e-5)))
 
     def mean_saturation(frames):
-        # HSV-style S=(max(R,G,B)-min(R,G,B))/max(R,G,B), measured one
-        # frame at a time to avoid a full-clip float32 GPU allocation.
+        # Mean chroma magnitude (BT.601 Cb/Cr), measured one frame at a time to
+        # avoid a full-clip float32 GPU allocation. HSV saturation rises when a dark
+        # frame is darkened, which made this guard strip colour from dark scenes.
         total = 0.0
         count = int(frames.shape[0])
         for i in range(count):
             rgb_frame = frames[i, ..., :3].float()
-            maximum = rgb_frame.amax(dim=-1)
-            minimum = rgb_frame.amin(dim=-1)
-            sat = (maximum - minimum) / maximum.clamp_min(1e-4)
-            total += float(sat.mean().item())
-            del rgb_frame, maximum, minimum, sat
+            y = _luma_map(rgb_frame)
+            cb = (rgb_frame[..., 2] - y) * 0.564
+            cr = (rgb_frame[..., 0] - y) * 0.713
+            total += float(torch.sqrt(cb * cb + cr * cr).mean().item())
+            del rgb_frame, y, cb, cr
         return total / max(1, count)
 
     frame = current_raw[0]
@@ -1468,7 +1469,8 @@ def _correct_isolated_bright_first_frame(previous_raw, current_raw):
     candidate_sat = mean_saturation(candidate.unsqueeze(0))
     del candidate
     saturation_gain = 1.0
-    if candidate_sat > max(prev_sat, next_sat) + 0.008:
+    # +3 %: the former +0.008 on HSV saturation (~0.25), as a ratio on chroma magnitude.
+    if candidate_sat > max(prev_sat, next_sat) * 1.03:
         target_sat = (prev_sat + next_sat) * 0.5
         # A bounded scalar chroma adjustment preserves hue. Four tiny trials
         # on this *one* frame let us match the target after RGB clipping;
@@ -1637,11 +1639,11 @@ def _flatten_seam_transient(previous_raw, current_raw, span=12, settle=4):
     (mean luma, luma contrast, saturation) a straight line from the previous
     clip's end level to the continuation's settled level (frames ``span`` to
     ``span + settle``), and bring every frame of that stretch that sits above a
-    line back onto it. Frames are only ever darkened (by at most 0.06 luma),
-    flattened (contrast gain >= 0.85) and desaturated (chroma gain >= 0.75),
-    never the other way. Saturation is measured as the mean chroma magnitude,
-    which brightness changes leave alone. A continuation too short to show its
-    settled level is left as it is.
+    line back onto it. Frames are only ever darkened (by at most 0.06 luma) and
+    flattened (contrast gain >= 0.85); their colour is brought onto the line either
+    way (chroma gain 0.75 to 1.25). Saturation is measured as the mean chroma
+    magnitude, which brightness changes leave alone. A continuation too short to
+    show its settled level is left as it is.
     """
     current_n = int(current_raw.shape[0])
     if int(previous_raw.shape[0]) < 1 or current_n < span + settle:
@@ -1664,15 +1666,19 @@ def _flatten_seam_transient(previous_raw, current_raw, span=12, settle=4):
             del rgb, y
         return [sum(v[j] for v in values) / len(values) for j in range(3)]
 
-    # Reference: the previous clip's end, before the last VAE overlap. In the seam
-    # pair decode its last five frames come out of a window that already holds
-    # continuation latents, so they lean towards the continuation's look, while the
-    # visible previous clip comes from its own decode.
+    # Reference: where the previous clip is heading at the seam. Its last four frames
+    # give the level (centred 2.5 frames before the seam); a straight fit over its last
+    # eight frames gives the trend, so a scene that darkens or brightens is followed
+    # instead of lagging behind (bounded to +/-0.02 luma, +/-15 % for the others).
     previous_n = int(previous_raw.shape[0])
-    if previous_n >= 9:
-        ref = measures(previous_raw[previous_n - 9:previous_n - 5])
-    else:
-        ref = measures(previous_raw[-min(4, previous_n):])
+    ref = measures(previous_raw[-min(4, previous_n):])
+    if previous_n >= 8:
+        history = [measures(previous_raw[i:i + 1]) for i in range(previous_n - 8, previous_n)]
+        x = [i - 3.5 for i in range(8)]
+        for j in range(3):
+            slope = sum(xi * h[j] for xi, h in zip(x, history)) / sum(xi * xi for xi in x)
+            limit = 0.02 if j == 0 else 0.15 * abs(ref[j])
+            ref[j] += max(-limit, min(limit, slope * 2.5))
     settled = measures(current_raw[span:span + settle])
     changed = []
     lowering = False
@@ -1694,9 +1700,10 @@ def _flatten_seam_transient(previous_raw, current_raw, span=12, settle=4):
         candidate = (new_y.unsqueeze(-1) + chroma).clamp(0.0, 1.0)
         chroma_gain = 1.0
         candidate_sat = saturation(candidate)
-        if candidate_sat > target_sat * 1.005:
-            # Scalar chroma gain: keeps the hue, and the chroma magnitude follows it exactly.
-            chroma_gain = max(0.75, target_sat / candidate_sat)
+        if candidate_sat > target_sat * 1.005 or candidate_sat < target_sat * 0.995:
+            # Scalar chroma gain onto the line, either way (a continuation can also start
+            # washed out): keeps the hue, and the chroma magnitude follows it exactly.
+            chroma_gain = max(0.75, min(1.25, target_sat / max(candidate_sat, 1e-5)))
             candidate = (new_y.unsqueeze(-1) + chroma * chroma_gain).clamp(0.0, 1.0)
         if offset or gain != 1.0 or chroma_gain != 1.0:
             frame[..., :3] = candidate.to(frame.dtype)
