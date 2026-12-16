@@ -39,6 +39,7 @@ from .native.services import PromptServer
 from .native.services import web
 
 from .face_refine_delivery import capture_final_decode
+from .seam_light import stabilize_seam
 
 from .motion_context_ram import (
     FPS,
@@ -3623,6 +3624,7 @@ def _render_one_final_video_segment(
         progress.advance()
     current_video = _correct_current_segment(previous_raw, current_raw)
     current_video = _flatten_seam_transient(previous_raw, current_video)
+    current_video = stabilize_seam(previous_raw, current_video)
     del decoded, previous_raw, current_raw
     return current_video, int(shift)
 
