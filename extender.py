@@ -35,6 +35,7 @@ import zipfile
 from collections.abc import Mapping
 import numpy as np
 import torch
+from .native import batch as _batch
 from .native import services as spaghui
 from .native.models import sample as _native_sample
 from .native.services import conditioning_set_values
@@ -2175,6 +2176,7 @@ def _select_standalone_audio_refs_for_prompt(prompt: str, ref_audios):
     return selected, selected_slots
 
 
+@_batch.plan_batch
 def _build_standalone_audio_clip_plan(clips, ref_audios):
     """Precompute per-clip Audio selection and independent source offsets.
 
@@ -2476,6 +2478,7 @@ def _remap_numbered_tags(
     return _AUDIO_TAG_RE.sub(replace_audio, text)
 
 
+@_batch.condition
 def _make_ref2va_conditioning(
     clip,
     vae,
@@ -3125,6 +3128,7 @@ def _batch_checkpoint_active(manifest):
     return bool(manifest.get("batch_in_progress", False) or manifest.get("batch_interrupted", False))
 
 
+@_batch.start_batch
 def _begin_batch_checkpoint(manifest_path, manifest, run_mode):
     """Start one Full-Batch transaction and report whether it is resumable.
 
@@ -6064,6 +6068,7 @@ class MiniMaxH3Extender:
             ),
         }
 
+    @_batch.full_batch
     @_carry_face_refine_runtime
     @_capture_full_batch_project
     def extend(

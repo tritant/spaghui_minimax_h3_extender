@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 
 import torch
 
+from . import batch
 from .services import checkpoint, runtime
 
 MIB = 2 ** 20
@@ -31,6 +32,7 @@ def _operation(component, name, loader, workspace):
         try:
             with rt.operation(component, checkpoint()) as check:
                 clear_other_models(rt)
+                batch.before_decoder()
                 with open_h3_checkpoint(component.path) as ckpt:
                     model = loader(ckpt, check)
                 with residency(rt, component, model, name, workspace, check):
@@ -105,23 +107,19 @@ class H3TextEncoder:
         return [[embeddings, {'minimax_text_tags': tags}]]
 
     def _encode(self, prompt, features_for, *, media):
-        from diffusion.minimax_h3.backend import clear_other_models, residency
-        from diffusion.minimax_h3.safetensors_io import open_h3_checkpoint
-        from diffusion.minimax_h3.vision import load_vision
-        from diffusion.minimax_h3.text_encoder import load_text_tower
-        from diffusion.minimax_h3.multimodal import image_layout, encode_images
         rt = runtime()
         try:
             return self._encode_run(rt, prompt, features_for, media)
         finally:
             release_cuda_cache()
 
+    @batch.text_run
     def _encode_run(self, rt, prompt, features_for, media):
         from diffusion.minimax_h3.backend import clear_other_models, residency
         from diffusion.minimax_h3.safetensors_io import open_h3_checkpoint
         from diffusion.minimax_h3.vision import load_vision
         from diffusion.minimax_h3.text_encoder import load_text_tower
-        from diffusion.minimax_h3.multimodal import image_layout, encode_images
+        from diffusion.minimax_h3.multimodal import image_layout
         with rt.operation(self.component, checkpoint()) as check:
             clear_other_models(rt)
             device = rt.memory.device
@@ -139,13 +137,13 @@ class H3TextEncoder:
                         merged, deep = vision(patches.to(device), grid)
                         return merged.cpu(), tuple(z.cpu() for z in deep), grid
                     built = features_for(feature)
-                del vision
+                vision = None  # Release the tower captured by feature() before Qwen.
                 if cuda:
                     torch.cuda.empty_cache()
-                tower = load_text_tower(ckpt, dtype=dtype, check=check)
+                tower = batch.load_model(load_text_tower, ckpt, self.component, device, dtype=dtype, check=check)
             layout = image_layout(prompt, [] if media else built, media=built if media else None)
             with residency(rt, self.component, tower, 'h3_extender_text', 512 * MIB, check):
-                result, tags = encode_images(tower, layout, device, progress=lambda i, n: check())
+                result, tags = batch.encode_prompts(tower, layout, device, progress=lambda i, n: check())
                 if not torch.isfinite(result).all():
                     raise ValueError('Nonfinite H3 conditioning.')
                 return result.unsqueeze(0).cpu().contiguous(), tags.cpu()
@@ -365,7 +363,6 @@ def _dit(model):
     def run():
         from diffusion.minimax_h3.backend import clear_other_models, residency
         from diffusion.minimax_h3.model import load_target_dit
-        from diffusion.minimax_h3.safetensors_io import open_h3_checkpoint
         from diffusion.minimax_h3.lora import mounted_loras
         from diffusion.minimax_h3.layers import attention_backend, TOKEN_CHUNK, HEAD_CHUNK
         from studio_log import log
@@ -374,8 +371,8 @@ def _dit(model):
         try:
             with rt.operation(component, checkpoint()) as check:
                 clear_other_models(rt)
-                with open_h3_checkpoint(component.path) as ckpt:
-                    dit = load_target_dit(ckpt, check=check)
+                with batch.open_dit(component.path) as ckpt:
+                    dit = batch.load_model(load_target_dit, ckpt, component, rt.memory.device, check=check)
                 device = rt.memory.device
                 if torch.device(device).type == 'cuda':
                     torch.cuda.empty_cache()
@@ -384,6 +381,7 @@ def _dit(model):
                 with mounted_loras(dit, component.loras, progress=log.info, check=check), \
                         residency(rt, component, dit, 'h3_dit', 0, check):
                     yield dit, device, check
+                batch.after_dit(dit)
                 del dit
         finally:
             release_cuda_cache()
