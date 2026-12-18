@@ -179,8 +179,8 @@ def start_batch(original):
 
 def plan_batch(original):
     @wraps(original)
-    def plan(clips, ref_audios):
-        result = original(clips, ref_audios)
+    def plan(clips, ref_audios, overlap_frames=0):
+        result = original(clips, ref_audios, overlap_frames=overlap_frames)
         b = current()
         if b:
             if (
