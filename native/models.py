@@ -100,7 +100,9 @@ class H3TextEncoder:
         else:
             from diffusion.minimax_h3.backend import backend
             rt = runtime()
-            embeddings = backend.encode(rt, self.component, prompt, checkpoint())
+            # The text-only path also needs the encoder's active memory budgets.
+            with rt.operation(self.component, checkpoint()) as check:
+                embeddings = backend.encode(rt, self.component, prompt, check)
             if embeddings.ndim == 2:
                 embeddings = embeddings.unsqueeze(0)
             tags = None
